@@ -1,48 +1,108 @@
 package com.example.hongocanhapp.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.example.hongocanhapp.data.ble.BleViewModel
 import com.example.hongocanhapp.ui.model.HomeUiState
 import com.example.hongocanhapp.ui.screen.FanSettingsScreen
 import com.example.hongocanhapp.ui.screen.HomeScreen
+import com.example.hongocanhapp.ui.screen.ScanDeviceScreen
 
-private enum class Screen { HOME, FAN_SETTINGS }
+private enum class Screen { HOME, SCAN, FAN_SETTINGS }
 
-/**
- * Điểm nối giữa UI và logic ứng dụng.
- * Sau này có ViewModel/BLE thì thay state demo ở đây bằng state từ ViewModel.
- */
 @Composable
-fun SmartHomeApp() {
+fun SmartHomeApp(bleViewModel: BleViewModel) {
+    val context = LocalContext.current
+    val sensor by bleViewModel.sensorData.collectAsState()
+    val connected by bleViewModel.connected.collectAsState()
+    val devices by bleViewModel.devices.collectAsState()
+    val scanning by bleViewModel.scanning.collectAsState()
+    val connecting by bleViewModel.connecting.collectAsState()
+
     var screen by remember { mutableStateOf(Screen.HOME) }
     var fanEnabled by remember { mutableStateOf(false) }
     var autoMode by remember { mutableStateOf(true) }
     var threshold by remember { mutableFloatStateOf(30f) }
 
+    fun requiredPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    } else {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+
+    fun hasPermissions() = requiredPermissions().all {
+        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result.values.all { it }) {
+            screen = Screen.SCAN
+            bleViewModel.startScan()
+        }
+    }
+
+    LaunchedEffect(connected) {
+        if (connected && screen == Screen.SCAN) screen = Screen.HOME
+    }
+
     val homeState = HomeUiState(
-        temperature = 28.6f,
-        humidity = 72f,
+        temperature = sensor.temperature,
+        humidity = sensor.humidity,
         fanEnabled = fanEnabled,
         autoMode = autoMode,
-        temperatureThreshold = threshold
+        temperatureThreshold = threshold,
+        connected = connected
     )
 
     when (screen) {
         Screen.HOME -> HomeScreen(
             state = homeState,
-            onFanChanged = { fanEnabled = it },
+            onFanChanged = {
+                fanEnabled = it
+                bleViewModel.setRelay(it)
+            },
+            onAddDevice = {
+                if (hasPermissions()) {
+                    screen = Screen.SCAN
+                    bleViewModel.startScan()
+                } else permissionLauncher.launch(requiredPermissions())
+            },
             onOpenFanSettings = { screen = Screen.FAN_SETTINGS }
         )
 
+        Screen.SCAN -> ScanDeviceScreen(
+            devices = devices,
+            scanning = scanning,
+            connecting = connecting,
+            onDeviceClick = bleViewModel::connect,
+            onScanAgain = bleViewModel::startScan,
+            onBack = {
+                bleViewModel.stopScan()
+                screen = Screen.HOME
+            }
+        )
+
         Screen.FAN_SETTINGS -> FanSettingsScreen(
-            fanEnabled = fanEnabled,
-            autoMode = autoMode,
-            threshold = threshold,
-            onFanChanged = { fanEnabled = it },
+            fanEnabled, autoMode, threshold,
+            onFanChanged = {
+                fanEnabled = it
+                bleViewModel.setRelay(it)
+            },
             onAutoModeChanged = { autoMode = it },
             onThresholdChanged = { threshold = it },
             onBack = { screen = Screen.HOME }
