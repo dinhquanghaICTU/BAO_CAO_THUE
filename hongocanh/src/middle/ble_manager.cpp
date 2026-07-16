@@ -7,6 +7,7 @@
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <BLE2902.h>
+#include "src/middle/sensor.h"
 
 #include "src/hardware/hardware.h"
 
@@ -15,6 +16,8 @@ BLECharacteristic *pTxCharacteristic;
 bool deviceConnected = false;
 bool oldDeviceConnected = false;
 uint8_t txValue = 0;
+
+unsigned long previousSensorTime = 0;
 
 #define SERVICE_UUID           "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"  
 #define CHARACTERISTIC_UUID_RX "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"
@@ -97,6 +100,27 @@ void ble_control(){
     
     oldDeviceConnected = true;
   }
+
+
+  if (millis() - previousSensorTime >= 2000) {
+    previousSensorTime = millis();
+
+    if (sensor_read()) {
+      float temperature = sensor_get_temperature();
+      float humidity = sensor_get_humidity();
+
+      Serial.printf(
+        "Nhiet do: %.1f C, Do am: %.1f %%\r\n",
+        temperature,
+        humidity
+      );
+
+      // pTxCharacteristic->setValue("RELAY_OFF");
+      // pTxCharacteristic->notify();
+
+      ble_notify_sensor(temperature, humidity);
+    }
+  }
 }
 
 
@@ -115,4 +139,27 @@ void handle_write(const String& txt) {
       txt.c_str()
     );
   }
+}
+
+
+void ble_notify_sensor(float temperature, float humidity) {
+  if (!deviceConnected || pTxCharacteristic == nullptr) {
+    return;
+  }
+
+  char data[64];
+
+  snprintf(
+    data,
+    sizeof(data),
+    "{\"temperature\":%.1f,\"humidity\":%.1f}",
+    temperature,
+    humidity
+  );
+
+  pTxCharacteristic->setValue(data);
+  pTxCharacteristic->notify();
+
+  Serial.print("BLE sent: ");
+  Serial.println(data);
 }
