@@ -1,0 +1,35 @@
+{
+  "configurations": [
+    {
+      "name": "Arduino ESP32",
+      "compilerPath": "C:/Users/mylap/AppData/Local/Arduino15/packages/esp32/tools/esp-x32/2601/bin/xtensa-esp32-elf-g++.exe",
+      "compilerArgs": [
+        "-std=gnu++17"
+      ],
+      "includePath": [
+        "${workspaceFolder}/hongocanh/**",
+        "C:/Users/mylap/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.10/cores/esp32/**",
+        "C:/Users/mylap/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.10/variants/esp32/**",
+        "C:/Users/mylap/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.10/libraries/**"
+      ],
+      "browse": {
+        "path": [
+          "${workspaceFolder}/hongocanh",
+          "C:/Users/mylap/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.10/cores/esp32",
+          "C:/Users/mylap/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.10/variants/esp32",
+          "C:/Users/mylap/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.10/libraries"
+        ],
+        "limitSymbolsToIncludedHeaders": false
+      },
+      "defines": [
+        "ARDUINO=10607",
+        "ARDUINO_ARCH_ESP32",
+        "ESP32"
+      ],
+      "cStandard": "c17",
+      "cppStandard": "gnu++17",
+      "intelliSenseMode": "gcc-x64"
+    }
+  ],
+  "version": 4
+}
