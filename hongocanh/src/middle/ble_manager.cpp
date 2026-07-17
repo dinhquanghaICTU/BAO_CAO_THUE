@@ -17,6 +17,7 @@ bool deviceConnected = false;
 bool oldDeviceConnected = false;
 uint8_t txValue = 0;
 
+
 unsigned long previousSensorTime = 0;
 
 #define SERVICE_UUID           "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"  
@@ -100,8 +101,11 @@ void ble_control(){
     
     oldDeviceConnected = true;
   }
-
-
+  if (button_control()) {
+    bool relayOn = relay_is_on();
+    Serial.printf("Button toggled relay: %s\r\n", relayOn ? "ON" : "OFF");
+    ble_notify_relay(relayOn);
+  }
   if (millis() - previousSensorTime >= 2000) {
     previousSensorTime = millis();
 
@@ -127,18 +131,28 @@ void ble_control(){
 void handle_write(const String& txt) {
   if (txt == "RELAY_ON") {
     relay_on();
-    pTxCharacteristic->setValue("RELAY_ON");
-    pTxCharacteristic->notify();
+    ble_notify_relay(true);
   } else if (txt == "RELAY_OFF") {
     relay_off();
-    pTxCharacteristic->setValue("RELAY_OFF");
-    pTxCharacteristic->notify();
+    ble_notify_relay(false);
   } else {
     Serial.printf(
       "Chuoi khong hop le: %s\r\n",
       txt.c_str()
     );
   }
+}
+
+void ble_notify_relay(bool relayOn) {
+  if (!deviceConnected || pTxCharacteristic == nullptr) {
+    return;
+  }
+
+  const char *message = relayOn ? "RELAY_ON" : "RELAY_OFF";
+  pTxCharacteristic->setValue(message);
+  pTxCharacteristic->notify();
+
+  Serial.printf("BLE relay notify: %s\r\n", message);
 }
 
 

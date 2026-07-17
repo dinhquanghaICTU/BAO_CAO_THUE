@@ -28,12 +28,12 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
     val context = LocalContext.current
     val sensor by bleViewModel.sensorData.collectAsState()
     val connected by bleViewModel.connected.collectAsState()
+    val relayOn by bleViewModel.relayOn.collectAsState()
     val devices by bleViewModel.devices.collectAsState()
     val scanning by bleViewModel.scanning.collectAsState()
     val connecting by bleViewModel.connecting.collectAsState()
 
     var screen by remember { mutableStateOf(Screen.HOME) }
-    var fanEnabled by remember { mutableStateOf(false) }
     var autoMode by remember { mutableStateOf(true) }
     var threshold by remember { mutableFloatStateOf(30f) }
 
@@ -60,10 +60,21 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
         if (connected && screen == Screen.SCAN) screen = Screen.HOME
     }
 
+    // Điều khiển quạt tự động theo nhiệt độ nhận từ ESP32.
+    // Dùng độ trễ 1°C để relay không bật/tắt liên tục quanh ngưỡng.
+    LaunchedEffect(sensor.temperature, autoMode, threshold, connected, relayOn) {
+        if (!connected || !autoMode || sensor.temperature == 0f) return@LaunchedEffect
+
+        when {
+            sensor.temperature >= threshold && !relayOn -> bleViewModel.setRelay(true)
+            sensor.temperature <= threshold - 1f && relayOn -> bleViewModel.setRelay(false)
+        }
+    }
+
     val homeState = HomeUiState(
         temperature = sensor.temperature,
         humidity = sensor.humidity,
-        fanEnabled = fanEnabled,
+        fanEnabled = relayOn,
         autoMode = autoMode,
         temperatureThreshold = threshold,
         connected = connected
@@ -73,7 +84,6 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
         Screen.HOME -> HomeScreen(
             state = homeState,
             onFanChanged = {
-                fanEnabled = it
                 bleViewModel.setRelay(it)
             },
             onAddDevice = {
@@ -98,9 +108,8 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
         )
 
         Screen.FAN_SETTINGS -> FanSettingsScreen(
-            fanEnabled, autoMode, threshold,
+            relayOn, autoMode, threshold,
             onFanChanged = {
-                fanEnabled = it
                 bleViewModel.setRelay(it)
             },
             onAutoModeChanged = { autoMode = it },

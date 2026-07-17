@@ -14,6 +14,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.example.hongocanhapp.data.model.SensorData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,7 @@ data class BleDeviceInfo(val name: String, val address: String)
 
 class BleManager(private val context: Context) {
     companion object {
+        private const val TAG = "BleManager"
         val SERVICE_UUID: UUID = UUID.fromString("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
         val RX_UUID: UUID = UUID.fromString("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
         val TX_UUID: UUID = UUID.fromString("6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
@@ -43,6 +45,9 @@ class BleManager(private val context: Context) {
 
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
+
+    private val _relayOn = MutableStateFlow(false)
+    val relayOn: StateFlow<Boolean> = _relayOn.asStateFlow()
 
     private val _connecting = MutableStateFlow(false)
     val connecting: StateFlow<Boolean> = _connecting.asStateFlow()
@@ -78,13 +83,23 @@ class BleManager(private val context: Context) {
         @SuppressLint("MissingPermission")
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
-                gatt.discoverServices()
+                Log.d(TAG, "GATT connected, requesting MTU")
+                if (!gatt.requestMtu(128)) {
+                    gatt.discoverServices()
+                }
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                Log.d(TAG, "GATT disconnected, status=$status")
                 _connected.value = false
                 _connecting.value = false
                 rxCharacteristic = null
                 gatt.close()
             }
+        }
+
+        @SuppressLint("MissingPermission")
+        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            Log.d(TAG, "MTU changed: mtu=$mtu status=$status")
+            gatt.discoverServices()
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
@@ -102,8 +117,18 @@ class BleManager(private val context: Context) {
                 return
             }
             rxCharacteristic = service.getCharacteristic(RX_UUID)
-            enableNotification(gatt, txCharacteristic)
-            _connected.value = rxCharacteristic != null
+            if (rxCharacteristic == null || !enableNotification(gatt, txCharacteristic)) {
+                Log.e(TAG, "Không thể bật notification hoặc không tìm thấy RX")
+                _connecting.value = false
+            }
+        }
+
+        override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            if (descriptor.uuid != CCCD_UUID) return
+
+            val subscribed = status == BluetoothGatt.GATT_SUCCESS
+            Log.d(TAG, "CCCD subscription result: status=$status subscribed=$subscribed")
+            _connected.value = subscribed
             _connecting.value = false
         }
 
@@ -122,7 +147,15 @@ class BleManager(private val context: Context) {
 
     private fun handleNotification(value: ByteArray) {
         val text = value.toString(Charsets.UTF_8).trim()
-        if (!text.startsWith("{")) return
+        Log.d(TAG, "Notification (${value.size} bytes): $text")
+        if (!text.startsWith("{")) {
+            when (text) {
+                "RELAY_ON" -> _relayOn.value = true
+                "RELAY_OFF" -> _relayOn.value = false
+                else -> Log.d(TAG, "Notification không xác định: $text")
+            }
+            return
+        }
 
         runCatching {
             val json = JSONObject(text)
@@ -130,7 +163,7 @@ class BleManager(private val context: Context) {
                 temperature = json.optDouble("temperature", 0.0).toFloat(),
                 humidity = json.optDouble("humidity", 0.0).toFloat()
             )
-        }
+        }.onFailure { Log.e(TAG, "JSON không đầy đủ/hợp lệ: $text", it) }
     }
 
     @SuppressLint("MissingPermission")
@@ -177,17 +210,27 @@ class BleManager(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun enableNotification(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
-        gatt.setCharacteristicNotification(characteristic, true)
-        val descriptor = characteristic.getDescriptor(CCCD_UUID) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+    private fun enableNotification(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic): Boolean {
+        if (!gatt.setCharacteristicNotification(characteristic, true)) {
+            Log.e(TAG, "setCharacteristicNotification() thất bại")
+            return false
+        }
+
+        val descriptor = characteristic.getDescriptor(CCCD_UUID) ?: run {
+            Log.e(TAG, "Không tìm thấy CCCD 0x2902")
+            return false
+        }
+
+        val started = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothGatt.GATT_SUCCESS
         } else {
             @Suppress("DEPRECATION")
             descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             @Suppress("DEPRECATION")
             gatt.writeDescriptor(descriptor)
         }
+        Log.d(TAG, "Bắt đầu ghi CCCD: $started")
+        return started
     }
 
     @SuppressLint("MissingPermission")

@@ -8,5 +8,6 @@ void ble_control();
 void handle_write(const String& txt);
 
 void ble_notify_sensor(float temperature, float humidity);
+void ble_notify_relay(bool relayOn);
 
 #endif //__BLE_MANAGER_H__
