@@ -23,6 +23,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,10 +48,12 @@ fun FanSettingsScreen(
     autoMode: Boolean,
     threshold: Float,
     onFanChanged: (Boolean) -> Unit,
-    onAutoModeChanged: (Boolean) -> Unit,
-    onThresholdChanged: (Float) -> Unit,
+    onSave: (autoMode: Boolean, threshold: Float) -> Unit,
     onBack: () -> Unit
 ) {
+    var draftAutoMode by remember(autoMode) { mutableStateOf(autoMode) }
+    var draftThreshold by remember(threshold) { mutableFloatStateOf(threshold) }
+
     Scaffold(containerColor = AppBackground) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -71,12 +78,12 @@ fun FanSettingsScreen(
                                 Text("Điều khiển tự động", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = AppMainText)
                                 Text("Bật quạt theo nhiệt độ phòng", color = AppSecondaryText, fontSize = 13.sp)
                             }
-                            Switch(autoMode, onAutoModeChanged, colors = SwitchDefaults.colors(checkedTrackColor = AppGreen))
+                            Switch(draftAutoMode, { draftAutoMode = it }, colors = SwitchDefaults.colors(checkedTrackColor = AppGreen))
                         }
                         Spacer(Modifier.height(24.dp))
                         Text("BẬT QUẠT KHI NHIỆT ĐỘ TRÊN", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppSecondaryText)
-                        Text("${threshold.toInt()}°C", fontSize = 38.sp, fontWeight = FontWeight.Bold, color = AppGreen)
-                        Slider(threshold, onThresholdChanged, valueRange = 20f..40f, steps = 19, enabled = autoMode)
+                        Text("${draftThreshold.toInt()}°C", fontSize = 38.sp, fontWeight = FontWeight.Bold, color = AppGreen)
+                        Slider(draftThreshold, { draftThreshold = it }, valueRange = 20f..40f, steps = 19, enabled = draftAutoMode)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("20°C", color = AppSecondaryText, fontSize = 12.sp)
                             Text("40°C", color = AppSecondaryText, fontSize = 12.sp)
@@ -84,10 +91,10 @@ fun FanSettingsScreen(
                     }
                 }
                 Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(AppMint)) {
-                    Text("Khi nhiệt độ vượt ${threshold.toInt()}°C, quạt sẽ tự động bật. Bạn vẫn có thể điều khiển thủ công bất cứ lúc nào.",
+                    Text("Khi nhiệt độ vượt ${draftThreshold.toInt()}°C, quạt sẽ tự động bật. Bạn vẫn có thể điều khiển thủ công bất cứ lúc nào.",
                         Modifier.padding(16.dp), color = AppDeepGreen, fontSize = 13.sp)
                 }
-                Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
+                Button(onClick = { onSave(draftAutoMode, draftThreshold) }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(AppGreen)) { Text("Lưu cài đặt", fontWeight = FontWeight.Bold) }
             }
         }

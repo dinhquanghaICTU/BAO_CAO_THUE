@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,6 +81,11 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
         connected = connected
     )
 
+    BackHandler(enabled = screen != Screen.HOME) {
+        if (screen == Screen.SCAN) bleViewModel.stopScan()
+        screen = Screen.HOME
+    }
+
     when (screen) {
         Screen.HOME -> HomeScreen(
             state = homeState,
@@ -112,8 +118,11 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
             onFanChanged = {
                 bleViewModel.setRelay(it)
             },
-            onAutoModeChanged = { autoMode = it },
-            onThresholdChanged = { threshold = it },
+            onSave = { savedAutoMode, savedThreshold ->
+                autoMode = savedAutoMode
+                threshold = savedThreshold
+                screen = Screen.HOME
+            },
             onBack = { screen = Screen.HOME }
         )
     }
