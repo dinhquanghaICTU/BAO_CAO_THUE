@@ -24,9 +24,16 @@ import com.example.hongocanhapp.ui.screen.ScanDeviceScreen
 
 private enum class Screen { HOME, SCAN, FAN_SETTINGS }
 
+private const val SETTINGS_NAME = "fan_settings"
+private const val KEY_AUTO_MODE = "auto_mode"
+private const val KEY_TEMPERATURE_THRESHOLD = "temperature_threshold"
+
 @Composable
 fun SmartHomeApp(bleViewModel: BleViewModel) {
     val context = LocalContext.current
+    val fanSettings = remember(context) {
+        context.getSharedPreferences(SETTINGS_NAME, android.content.Context.MODE_PRIVATE)
+    }
     val sensor by bleViewModel.sensorData.collectAsState()
     val connected by bleViewModel.connected.collectAsState()
     val relayOn by bleViewModel.relayOn.collectAsState()
@@ -35,8 +42,10 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
     val connecting by bleViewModel.connecting.collectAsState()
 
     var screen by remember { mutableStateOf(Screen.HOME) }
-    var autoMode by remember { mutableStateOf(true) }
-    var threshold by remember { mutableFloatStateOf(30f) }
+    var autoMode by remember { mutableStateOf(fanSettings.getBoolean(KEY_AUTO_MODE, false)) }
+    var threshold by remember {
+        mutableFloatStateOf(fanSettings.getFloat(KEY_TEMPERATURE_THRESHOLD, 30f))
+    }
 
     fun requiredPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -121,6 +130,10 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
             onSave = { savedAutoMode, savedThreshold ->
                 autoMode = savedAutoMode
                 threshold = savedThreshold
+                fanSettings.edit()
+                    .putBoolean(KEY_AUTO_MODE, savedAutoMode)
+                    .putFloat(KEY_TEMPERATURE_THRESHOLD, savedThreshold)
+                    .apply()
                 screen = Screen.HOME
             },
             onBack = { screen = Screen.HOME }
