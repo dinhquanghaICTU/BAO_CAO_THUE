@@ -56,7 +56,7 @@ fun HomeScreen(
 
                 if (state.connected) {
                     FanControlCard(state.fanEnabled, state.autoMode, state.temperatureThreshold, onFanChanged, onOpenFanSettings)
-                    Text("Nhấn giữ thẻ quạt để cài đặt nhiệt độ tự động", Modifier.fillMaxWidth(), color = AppSecondaryText,
+                    Text("Chạm hoặc nhấn giữ thẻ quạt để cài đặt nhiệt độ tự động", Modifier.fillMaxWidth(), color = AppSecondaryText,
                         fontSize = 12.sp, textAlign = TextAlign.Center)
                 } else {
                     Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(Color.White)) {

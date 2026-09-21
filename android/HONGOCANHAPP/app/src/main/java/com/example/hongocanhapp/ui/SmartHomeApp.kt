@@ -100,6 +100,10 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
             state = homeState,
             onFanChanged = {
                 bleViewModel.setRelay(it)
+                if (autoMode) {
+                    autoMode = false
+                    fanSettings.edit().putBoolean(KEY_AUTO_MODE, false).apply()
+                }
             },
             onAddDevice = {
                 if (hasPermissions()) {
@@ -126,6 +130,10 @@ fun SmartHomeApp(bleViewModel: BleViewModel) {
             relayOn, autoMode, threshold,
             onFanChanged = {
                 bleViewModel.setRelay(it)
+                if (autoMode) {
+                    autoMode = false
+                    fanSettings.edit().putBoolean(KEY_AUTO_MODE, false).apply()
+                }
             },
             onSave = { savedAutoMode, savedThreshold ->
                 autoMode = savedAutoMode

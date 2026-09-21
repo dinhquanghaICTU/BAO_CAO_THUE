@@ -2,6 +2,7 @@ package com.example.hongocanhapp.ui.component
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,7 +78,7 @@ fun FanControlCard(
     onLongPress: () -> Unit
 ) {
     Card(
-        Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onLongPress),
+        Modifier.fillMaxWidth().combinedClickable(onClick = onLongPress, onLongClick = onLongPress),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(Color.White),
         elevation = CardDefaults.cardElevation(2.dp)
@@ -92,9 +93,19 @@ fun FanControlCard(
                 Switch(enabled, onEnabledChange, colors = SwitchDefaults.colors(checkedTrackColor = AppGreen))
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE9EEEC)))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("TỰ ĐỘNG", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppGreen,
-                    modifier = Modifier.background(AppMint, RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 5.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { onLongPress() },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (autoMode) "TỰ ĐỘNG" else "THỦ CÔNG",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (autoMode) AppGreen else AppSecondaryText,
+                    modifier = Modifier
+                        .background(if (autoMode) AppMint else Color(0xFFF0F2F1), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                )
                 Spacer(Modifier.weight(1f))
                 Text(if (autoMode) "Bật khi trên ${threshold.toInt()}°C" else "Đã tắt tự động", fontSize = 12.sp, color = AppSecondaryText)
                 Text("  ›", fontSize = 22.sp, color = AppSecondaryText)
